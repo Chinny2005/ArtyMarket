@@ -1,0 +1,19 @@
+# Artix-7 memory, DSP and register inference with Yosys 0.47
+read_verilog -Irtl -sv rtl/*.sv
+synth_xilinx -family xc7 -top top -run :map_luts
+
+# Technology mapping with the built-in FlowMap pass
+opt_expr -mux_undef -noclkinv
+flowmap -maxlut 6 -cells $_NOT_,$_AND_,$_OR_,$_XOR_,$_MUX_,$_ORNOT_,$_XNOR_
+clean
+techmap -map +/xilinx/ff_map.v
+xilinx_srl -fixed -minlen 3
+techmap -map +/xilinx/lut_map.v -map +/xilinx/cells_map.v -D LUT_WIDTH=6
+xilinx_dffopt
+opt_lut_ins -tech xilinx
+
+# Final device structure and connectivity
+synth_xilinx -family xc7 -top top -run finalize:check
+hierarchy -check -top top
+check -assert
+stat -tech xilinx
